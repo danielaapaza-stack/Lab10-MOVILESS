@@ -7,7 +7,7 @@ plugins {
 val room_version = "2.8.5"
 
 android {
-    namespace = "com.example.lab08"
+    namespace = "com.example.lab10"
     compileSdk {
         version = release(37) {
             minorApiLevel = 0
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.lab08"
+        applicationId = "com.example.lab10"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
