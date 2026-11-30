@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -31,6 +32,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.lab10.data.PacienteApiService
 import com.example.lab10.data.SerieApiService
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -40,20 +42,25 @@ fun SeriesApp() {
     // IP de tu laptop (celular real). Para emulador sería http://10.0.2.2:8000/
     val urlBase = "http://192.168.0.13:8000/"
 
-    val servicio = remember {
+    // Un solo Retrofit para el mismo servidor, dos servicios
+    val retrofit = remember {
         Retrofit.Builder()
             .baseUrl(urlBase)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(SerieApiService::class.java)
     }
+    val servicio = remember { retrofit.create(SerieApiService::class.java) }
+    val pacienteServicio = remember { retrofit.create(PacienteApiService::class.java) }
+
     val navController = rememberNavController()
 
     Scaffold(
         topBar = { BarraSuperior() },
         bottomBar = { BarraInferior(navController) },
         floatingActionButton = { BotonFAB(navController) },
-        content = { paddingValues -> Contenido(paddingValues, navController, servicio) }
+        content = { paddingValues ->
+            Contenido(paddingValues, navController, servicio, pacienteServicio)
+        }
     )
 }
 
@@ -61,11 +68,18 @@ fun SeriesApp() {
 fun BotonFAB(navController: NavHostController) {
     val cbeState by navController.currentBackStackEntryAsState()
     val rutaActual = cbeState?.destination?.route
-    if (rutaActual == "series") {
+
+    // El + aparece en Series y en Pacientes, cada uno abre su formulario
+    val destino = when (rutaActual) {
+        "series" -> "serieNuevo"
+        "pacientes" -> "pacienteNuevo"
+        else -> null
+    }
+    if (destino != null) {
         FloatingActionButton(
             containerColor = Color.Magenta,
             contentColor = Color.White,
-            onClick = { navController.navigate("serieNuevo") }
+            onClick = { navController.navigate(destino) }
         ) {
             Icon(imageVector = Icons.Filled.Add, contentDescription = "Add")
         }
@@ -103,14 +117,27 @@ fun BarraInferior(navController: NavHostController) {
             selected = rutaActual == "series",
             onClick = { navController.navigate("series") }
         )
+        NavigationBarItem(
+            icon = { Icon(Icons.Outlined.Person, contentDescription = "Pacientes") },
+            label = { Text("Pacientes") },
+            selected = rutaActual == "pacientes",
+            onClick = { navController.navigate("pacientes") }
+        )
     }
 }
 
 @Composable
-fun Contenido(pv: PaddingValues, navController: NavHostController, servicio: SerieApiService) {
+fun Contenido(
+    pv: PaddingValues,
+    navController: NavHostController,
+    servicio: SerieApiService,
+    pacienteServicio: PacienteApiService
+) {
     Box(modifier = Modifier.fillMaxSize().padding(pv)) {
         NavHost(navController = navController, startDestination = "inicio") {
             composable("inicio") { ScreenInicio() }
+
+            // ---- Series (parte guiada) ----
             composable("series") { ContenidoSeriesListado(navController, servicio) }
             composable("serieNuevo") { ContenidoSerieEditar(navController, servicio, 0) }
             composable(
@@ -124,6 +151,22 @@ fun Contenido(pv: PaddingValues, navController: NavHostController, servicio: Ser
                 arguments = listOf(navArgument("id") { type = NavType.IntType })
             ) {
                 ContenidoSerieEliminar(navController, servicio, it.arguments!!.getInt("id"))
+            }
+
+            // ---- Pacientes (ejercicio de desarrollo) ----
+            composable("pacientes") { ContenidoPacientesListado(navController, pacienteServicio) }
+            composable("pacienteNuevo") { ContenidoPacienteEditar(navController, pacienteServicio, 0) }
+            composable(
+                "pacienteVer/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.IntType })
+            ) {
+                ContenidoPacienteEditar(navController, pacienteServicio, it.arguments!!.getInt("id"))
+            }
+            composable(
+                "pacienteDel/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.IntType })
+            ) {
+                ContenidoPacienteEliminar(navController, pacienteServicio, it.arguments!!.getInt("id"))
             }
         }
     }
